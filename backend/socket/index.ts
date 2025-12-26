@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 import * as dotenv from 'dotenv';
 import { addWin, addLoss } from '../services/userStats.js';
 
-dotenv.config(); // ✅ Initialize dotenv
+dotenv.config();
 
 // MongoDB connection
 mongoose
@@ -12,8 +12,6 @@ mongoose
   )
   .then(() => console.log('✅ MongoDB connected'))
   .catch((err) => console.error('❌ MongoDB error:', err));
-
-// ... rest of your Socket.IO server code
 
 interface Player {
   id: string;
@@ -29,6 +27,7 @@ const rooms: Record<string, Player[]> = {};
 const boards: Record<string, (string | null)[]> = {};
 const gameStates: Record<string, GameState> = {};
 const rematchVotes: Record<string, Set<string>> = {};
+const chatHistory: Record<string, { sender: string; message: string }[]> = {};
 
 function checkWinner(board: (string | null)[]): string | null {
   const wins = [
@@ -51,23 +50,43 @@ function checkWinner(board: (string | null)[]): string | null {
   return null;
 }
 
-const io = new Server(3000, {
-  cors: { origin: '*' },
-});
+const io = new Server(3000, { cors: { origin: '*' } });
 
 io.on('connection', (socket) => {
   console.log('Connected:', socket.id);
 
+  // CREATE ROOM
   socket.on(
     'createRoom',
     ({ roomId, playerName }: { roomId: string; playerName: string }) => {
       rooms[roomId] = [{ id: socket.id, name: playerName }];
       boards[roomId] = Array(9).fill(null);
       gameStates[roomId] = { turn: 'X', over: false };
+      chatHistory[roomId] = [];
       socket.join(roomId);
     }
   );
 
+  // CHAT
+  socket.on(
+    'chat:send',
+    ({ roomId, message }: { roomId: string; message: string }) => {
+      const players = rooms[roomId];
+      if (!players) return;
+
+      const sender = players.find((p) => p.id === socket.id);
+      if (!sender) return;
+
+      if (!chatHistory[roomId]) chatHistory[roomId] = [];
+
+      const chatMessage = { sender: sender.name, message };
+      chatHistory[roomId].push(chatMessage);
+
+      io.to(roomId).emit('chat:message', chatMessage);
+    }
+  );
+
+  // JOIN ROOM
   socket.on(
     'joinRoom',
     ({ roomId, playerName }: { roomId: string; playerName: string }) => {
@@ -78,6 +97,11 @@ io.on('connection', (socket) => {
       players.push({ id: socket.id, name: playerName });
       socket.join(roomId);
 
+      // Send chat history to new player
+      if (chatHistory[roomId]) {
+        socket.emit('chat:history', chatHistory[roomId]);
+      }
+
       const symbols: Record<string, 'X' | 'O'> = {
         [players[0].id]: 'X',
         [players[1].id]: 'O',
@@ -86,15 +110,20 @@ io.on('connection', (socket) => {
       io.to(roomId).emit('startGame', {
         symbols,
         turn: gameStates[roomId].turn,
+        player1: players[0].name,
+        player2: players[1].name,
       });
 
       io.to(roomId).emit('boardState', {
         board: boards[roomId],
         turn: gameStates[roomId].turn,
+        player1: players[0].name,
+        player2: players[1].name,
       });
     }
   );
 
+  // PLAY MOVE
   socket.on(
     'playMove',
     async ({
@@ -109,7 +138,6 @@ io.on('connection', (socket) => {
       const board = boards[roomId];
       const state = gameStates[roomId];
       const players = rooms[roomId];
-
       if (!board || !state || state.over) return;
       if (board[index] !== null) return;
       if (playerSymbol !== state.turn) return;
@@ -130,10 +158,18 @@ io.on('connection', (socket) => {
           await addLoss(loserPlayer.name);
         }
 
-        io.to(roomId).emit('boardState', { board, turn: state.turn });
+        io.to(roomId).emit('boardState', {
+          board,
+          turn: state.turn,
+          player1: players[0].name,
+          player2: players[1].name,
+        });
+
         io.to(roomId).emit('gameOver', {
           winner: winnerPlayer?.name,
           loser: loserPlayer?.name,
+          player1: players[0].name,
+          player2: players[1].name,
         });
 
         return;
@@ -141,24 +177,28 @@ io.on('connection', (socket) => {
 
       state.turn = state.turn === 'X' ? 'O' : 'X';
 
-      io.to(roomId).emit('boardState', { board, turn: state.turn });
+      io.to(roomId).emit('boardState', {
+        board,
+        turn: state.turn,
+        player1: players[0].name,
+        player2: players[1].name,
+      });
     }
   );
 
+  // REMATCH LOGIC
   socket.on('requestRematch', () => {
     const roomId = Object.keys(rooms).find((r) =>
       rooms[r].some((p) => p.id === socket.id)
     );
     if (!roomId) return;
 
-    if (!rematchVotes[roomId]) {
-      rematchVotes[roomId] = new Set();
-    }
-
+    if (!rematchVotes[roomId]) rematchVotes[roomId] = new Set();
     rematchVotes[roomId].add(socket.id);
 
     socket.to(roomId).emit('rematchRequested');
   });
+
   socket.on('acceptRematch', () => {
     const roomId = Object.keys(rooms).find((r) =>
       rooms[r].some((p) => p.id === socket.id)
@@ -169,13 +209,15 @@ io.on('connection', (socket) => {
 
     if (rematchVotes[roomId].size === 2) {
       rematchVotes[roomId].clear();
-
       boards[roomId] = Array(9).fill(null);
       gameStates[roomId] = { turn: 'X', over: false };
 
+      const players = rooms[roomId];
       io.to(roomId).emit('startRematch', {
         board: boards[roomId],
         turn: 'X',
+        player1: players[0].name,
+        player2: players[1].name,
       });
     }
   });
@@ -190,6 +232,7 @@ io.on('connection', (socket) => {
     io.to(roomId).emit('rematchDeclined');
   });
 
+  // DISCONNECT
   socket.on('disconnect', () => {
     for (const roomId in rooms) {
       rooms[roomId] = rooms[roomId].filter((p) => p.id !== socket.id);
@@ -197,6 +240,7 @@ io.on('connection', (socket) => {
         delete rooms[roomId];
         delete boards[roomId];
         delete gameStates[roomId];
+        delete chatHistory[roomId];
       }
     }
   });
