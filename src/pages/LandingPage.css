@@ -1,0 +1,253 @@
+.landing-page {
+  min-height: calc(100vh - 3rem);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: linear-gradient(160deg, #0077cc 0%, #00c3ff 100%);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  color: #fff;
+  padding: 2rem;
+  box-sizing: border-box;
+}
+
+/* Centered content with more contrast */
+.landing-content {
+  max-width: 600px;
+  width: 100%;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+  background: rgba(0, 0, 0, 0.55); /* darker overlay for contrast */
+  padding: 2rem;
+  border-radius: 20px;
+  backdrop-filter: blur(12px); /* blurred background */
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3); /* subtle shadow for depth */
+  border: 1px solid rgba(255, 255, 255, 0.1); /* optional soft border */
+}
+
+/* Title */
+.landing-title {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+/* Board preview */
+.board-preview {
+  position: relative;
+  width: 300px;
+  height: 300px;
+  margin: 0 auto;
+}
+
+.board {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+/* Grid lines */
+.line {
+  position: absolute;
+  background-color: #fff;
+}
+
+.line.horizontal {
+  width: 100%;
+  height: 4px;
+}
+
+.line.vertical {
+  width: 4px;
+  height: 100%;
+}
+
+/* Cells with X and O */
+.cell {
+  position: absolute;
+  font-size: 2rem;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffeb3b;
+}
+
+.top-left {
+  top: 0;
+  left: 0;
+  width: 33.33%;
+  height: 33.33%;
+}
+.top-center {
+  top: 0;
+  left: 33.33%;
+  width: 33.33%;
+  height: 33.33%;
+}
+.top-right {
+  top: 0;
+  left: 66.66%;
+  width: 33.33%;
+  height: 33.33%;
+}
+
+.middle-left {
+  top: 33.33%;
+  left: 0;
+  width: 33.33%;
+  height: 33.33%;
+}
+.middle-center {
+  top: 33.33%;
+  left: 33.33%;
+  width: 33.33%;
+  height: 33.33%;
+}
+.middle-right {
+  top: 33.33%;
+  left: 66.66%;
+  width: 33.33%;
+  height: 33.33%;
+}
+
+.bottom-left {
+  top: 66.66%;
+  left: 0;
+  width: 33.33%;
+  height: 33.33%;
+}
+.bottom-center {
+  top: 66.66%;
+  left: 33.33%;
+  width: 33.33%;
+  height: 33.33%;
+}
+.bottom-right {
+  top: 66.66%;
+  left: 66.66%;
+  width: 33.33%;
+  height: 33.33%;
+}
+
+/* Buttons */
+.landing-buttons {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.btn {
+  padding: 15px 25px;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  color: #fff;
+}
+
+.btn-play {
+  background: #ff5722;
+  box-shadow: 0 4px 12px rgba(255, 87, 34, 0.4);
+}
+
+.btn-play:hover {
+  background: #e64a19;
+  transform: translateY(-3px);
+}
+
+.btn-leaderboard {
+  background: #00c853;
+  box-shadow: 0 4px 12px rgba(0, 200, 83, 0.4);
+}
+
+.btn-leaderboard:hover {
+  background: #009624;
+  transform: translateY(-3px);
+}
+/* X/O symbols inside board */
+.xo {
+  position: absolute;
+  font-size: 3rem;
+  font-weight: 700;
+  color: #ffeb3b;
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  user-select: none;
+  pointer-events: none;
+  animation: appear 0.5s forwards;
+}
+
+/* Keyframes: appear and stay */
+@keyframes appear {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Winning line for diagonal */
+.winning-line.diagonal {
+  position: absolute;
+  width: 0;
+  height: 2px; /* thinner line */
+  background: rgba(255, 0, 0, 0.7); /* less intense red */
+  top: 0;
+  left: 0;
+  transform: rotate(45deg);
+  transform-origin: top left;
+  animation: drawDiagonal 0.7s forwards;
+  animation-delay: 3.2s; /* after last move */
+}
+
+/* Diagonal line animation */
+@keyframes drawDiagonal {
+  from {
+    width: 0;
+  }
+  to {
+    width: 145%;
+  } /* adjusted to fit inside board */
+}
+
+/* Responsive scaling */
+
+/* Responsive */
+@media (max-width: 480px) {
+  .xo {
+    font-size: 5vw;
+  }
+  .winning-line.diagonal {
+    height: 1.5px;
+  }
+  .landing-content {
+    padding: 1.5rem;
+    gap: 1.5rem;
+  }
+
+  .landing-title {
+    font-size: 2rem;
+  }
+
+  .board-preview {
+    width: 90%;
+    height: 90vw;
+  }
+
+  .btn {
+    width: 100%;
+  }
+
+  .cell {
+    font-size: 5vw; /* scale X/O for mobile */
+  }
+}

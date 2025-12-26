@@ -2,21 +2,9 @@ import { Router } from 'express';
 import User from '../models/User.js';
 import { auth } from '../middleware/auth.js';
 
-import { addWin } from "../services/userStats.js";
+import { addWin } from '../services/userStats.js';
 import { get } from 'node:http';
 const router = Router();
-
-
-router.get('/leaderboard', auth, async (req, res, next) => {
-  try {
-    const rows = await User.find({}, { username: 1, wins: 1, _id: 0 })
-      .sort({ wins: -1, _id: 1 })
-      .lean();
-    return res.status(200).json({ data: rows });
-  } catch (err) {
-    console.log(err.message);
-  }
-});
 
 router.get('/deleteUsers', async (req, res, next) => {
   try {
@@ -33,6 +21,18 @@ router.get('/getUsers', async (req, res) => {
     return res.json({ users: [users] });
   } catch (err) {
     console.log(err.message);
+  }
+});
+router.get('/leaderboard', async (req, res) => {
+  try {
+    const leaderboard = await User.find({}, { username: 1, wins: 1, _id: 0 })
+      .sort({ wins: -1, _id: 1 })
+      .lean();
+
+    return res.status(200).json({ data: leaderboard });
+  } catch (err) {
+    console.error('Error fetching leaderboard:', err);
+    return res.status(500).json({ error: 'Failed to fetch leaderboard' });
   }
 });
 router.get('/getUser/:username', async (req, res) => {
@@ -53,7 +53,7 @@ router.put('/updateWins', async (req, res) => {
     const { username } = req.body;
     const user = await addWin(username);
     res.status(200).json({
-      message: "Wins updated",
+      message: 'Wins updated',
       wins: user.wins,
     });
   } catch (err) {

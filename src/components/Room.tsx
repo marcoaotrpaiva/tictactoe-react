@@ -6,6 +6,8 @@ import { useLocation, useParams } from 'react-router-dom';
 interface BoardState {
   board: (string | null)[];
   turn: 'X' | 'O';
+  players?: { X: string; O: string };
+  scores?: { X: number; O: number };
 }
 
 interface GameOverState {
@@ -33,6 +35,11 @@ export default function Room() {
   const [board, setBoard] = useState<(string | null)[]>(Array(9).fill(null));
   const [turn, setTurn] = useState<'X' | 'O'>('X');
   const [symbol, setSymbol] = useState<'X' | 'O'>(initialSymbol);
+  const [players, setPlayers] = useState<{ X: string; O: string } | null>(null);
+  const [scores, setScores] = useState<{ X: number; O: number }>({
+    X: 0,
+    O: 0,
+  });
 
   const [gameOver, setGameOver] = useState(false);
   const [rematchPending, setRematchPending] = useState(false);
@@ -50,32 +57,47 @@ export default function Room() {
       }
     });
 
-    socket.on('startGame', ({ symbols, turn }) => {
+    socket.on('startGame', ({ symbols, turn, players, scores }) => {
       setSymbol(symbols[socket.id]);
       setTurn(turn);
+      if (players) setPlayers(players);
+      if (scores) setScores(scores);
     });
 
-    socket.on('boardState', ({ board, turn }: BoardState) => {
-      setBoard(board);
-      setTurn(turn);
-    });
+    socket.on(
+      'boardState',
+      ({
+        board,
+        turn,
+        players: updatedPlayers,
+        scores: updatedScores,
+      }: BoardState) => {
+        setBoard(board);
+        setTurn(turn);
+        if (updatedPlayers) setPlayers(updatedPlayers);
+        if (updatedScores) setScores(updatedScores);
+      }
+    );
 
     socket.on('gameOver', ({ winner, loser }: GameOverState) => {
       setGameOver(true);
-
       if (user.username === winner) alert('You win!');
       else if (user.username === loser) alert('You lose!');
       else alert("It's a draw!");
     });
 
     socket.on('rematchRequested', () => setIncomingRematch(true));
-    socket.on('startRematch', ({ board, turn }: BoardState) => {
-      setBoard(board);
-      setTurn(turn);
-      setGameOver(false);
-      setRematchPending(false);
-      setIncomingRematch(false);
-    });
+    socket.on(
+      'startRematch',
+      ({ board, turn, scores: updatedScores }: BoardState) => {
+        setBoard(board);
+        setTurn(turn);
+        setGameOver(false);
+        setRematchPending(false);
+        setIncomingRematch(false);
+        if (updatedScores) setScores(updatedScores);
+      }
+    );
 
     socket.on('rematchDeclined', () => {
       alert('Opponent declined the rematch.');
@@ -118,11 +140,22 @@ export default function Room() {
   return (
     <div className="room-container">
       <h2 className="room-title">Room: {roomId}</h2>
-      <p className="player-info">
-        Player: <span className="username">{user.username}</span> | Your Symbol:{' '}
-        <span className="symbol">{symbol}</span> | Turn:{' '}
-        <span className="turn">{turn}</span>
+
+      <p className="player-vs">
+        {players
+          ? symbol === 'X'
+            ? `${players.X} (You) vs ${players.O}`
+            : `${players.O} (You) vs ${players.X}`
+          : 'Waiting for opponent...'}
       </p>
+
+      {players && (
+        <p className="score">
+          {symbol === 'X'
+            ? `${scores.X} - ${scores.O} `
+            : ` ${scores.O} - ${scores.X} `}
+        </p>
+      )}
 
       <div className="board">
         {board.map((cell, i) => (

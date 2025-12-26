@@ -1,0 +1,30 @@
+.navbar-container {
+  width: 100vw;
+  height: 3rem;
+  background-color: white;
+  opacity: 0.4;
+}
+.navbar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.navbar p,
+.navbar-center-container h1 {
+  color: black;
+}
+.navbar-right-container {
+  display: flex;
+  gap: 1rem;
+  flex: 1;
+  justify-content: end;
+}
+
+.navbar-left-container,
+.navbar-center-container {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
